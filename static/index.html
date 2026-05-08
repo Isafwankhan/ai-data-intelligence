@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Data Intelligence</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    (function () {
+      var saved = localStorage.getItem('theme');
+      var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark' || (!saved && prefersDark)) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+</head>
+
+<body>
+
+  <!-- ── Top Bar ── -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-icon">⚡</span>
+      <span class="brand-name">AI Data Intelligence</span>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-session">
+        <span class="session-label">Your workspace ID</span>
+        <div class="session-input-wrap">
+          <input id="sessionId" type="text" placeholder="Type any name, e.g. my-project" autocomplete="off" />
+          <span class="session-hint" id="sessionHint"></span>
+        </div>
+      </div>
+      <button class="btn-ghost" id="shareBtn" style="display:none" title="Copy shareable report link">
+        🔗 Share Report
+      </button>
+      <button class="btn-ghost" id="newFileBtn" style="display:none" title="Upload a new file">
+        📄 New File
+      </button>
+      <button class="theme-toggle" id="themeToggle" title="Toggle dark mode" aria-label="Toggle dark mode">
+        <span class="theme-track">
+          <span class="theme-thumb" id="themeThumb"></span>
+        </span>
+        <span class="theme-icon" id="themeIcon">🌙</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Workflow Steps ── -->
+  <div class="workflow-bar">
+    <div class="workflow-inner">
+      <button class="step-btn active" data-section="upload" data-step="1">
+        <span class="step-num">1</span>
+        <span class="step-icon">📁</span>
+        <span class="step-text">Upload Data</span>
+        <span class="step-badge" id="badge-upload"></span>
+      </button>
+      <div class="step-connector"></div>
+      <button class="step-btn locked" data-section="analyze" data-step="2">
+        <span class="step-num">2</span>
+        <span class="step-icon">📊</span>
+        <span class="step-text">Analyze</span>
+        <span class="step-badge" id="badge-analyze"></span>
+      </button>
+      <div class="step-connector"></div>
+      <button class="step-btn locked" data-section="insights" data-step="3">
+        <span class="step-num">3</span>
+        <span class="step-icon">💡</span>
+        <span class="step-text">AI Insights</span>
+        <span class="step-badge" id="badge-insights"></span>
+      </button>
+      <div class="step-connector"></div>
+      <button class="step-btn locked" data-section="simulate" data-step="4">
+        <span class="step-num">4</span>
+        <span class="step-icon">🔬</span>
+        <span class="step-text">Simulate</span>
+        <span class="step-badge" id="badge-simulate"></span>
+      </button>
+      <div class="step-connector"></div>
+      <button class="step-btn locked" data-section="chat" data-step="5">
+        <span class="step-num">5</span>
+        <span class="step-icon">💬</span>
+        <span class="step-text">Ask AI</span>
+        <span class="step-badge" id="badge-chat"></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Main ── -->
+  <main class="main">
+
+    <!-- ══ STEP 1: Upload ══ -->
+    <section id="upload" class="section active">
+      <div class="section-header">
+        <div>
+          <h1>Upload your data file</h1>
+          <p class="section-desc">Start by uploading a CSV or Excel file. We'll read your data and get it ready for
+            analysis.</p>
+        </div>
+      </div>
+
+      <div class="upload-area" id="dropZone">
+        <div class="upload-icon">📂</div>
+        <p class="upload-title">Drag & drop your file here</p>
+        <p class="upload-sub">or click to browse your computer</p>
+        <p class="upload-formats">Supported formats: <strong>.csv, .xlsx, .xls</strong></p>
+        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" hidden />
+      </div>
+
+      <div id="filePreview" class="file-preview hidden">
+        <div class="file-preview-icon">📄</div>
+        <div class="file-preview-info">
+          <span id="fileName" class="file-preview-name"></span>
+          <span id="fileSize" class="file-preview-size"></span>
+        </div>
+        <button class="btn-ghost" id="removeFile">✕ Remove</button>
+      </div>
+
+      <div class="action-row">
+        <button class="btn-primary" id="uploadBtn" disabled>
+          <span class="btn-icon">⬆</span> Upload File
+        </button>
+        <div id="uploadStatus" class="inline-status"></div>
+      </div>
+
+      <div class="tip-box">
+        <span class="tip-icon">💡</span>
+        <span><strong>Tip:</strong> Make sure your file has column headers in the first row. Numbers and text columns
+          are both supported.</span>
+      </div>
+
+      <!-- Recent Projects -->
+      <div id="recentWrap" class="hidden">
+        <div class="section-divider"><span>Recent Projects</span></div>
+        <div id="recentList" class="recent-list"></div>
+      </div>
+
+      <!-- Data Preview Table -->
+      <div id="previewWrap" class="hidden">
+        <div class="section-divider"><span>Data Preview</span></div>
+        <div class="preview-meta" id="previewMeta"></div>
+        <div id="previewTable"></div>
+        <p class="preview-note">Showing first 10 rows · <span id="anomalyLegend" style="display:none"><span
+              class="anomaly-dot"></span> highlighted rows contain anomalies</span></p>
+      </div>
+    </section>
+
+    <!-- ══ STEP 2: Analyze ══ -->
+    <section id="analyze" class="section">
+      <div class="section-header">
+        <div>
+          <h1>Analyze your data</h1>
+          <p class="section-desc">We'll scan your dataset for patterns, missing values, and unusual data points
+            (anomalies).</p>
+        </div>
+        <button class="btn-primary" id="analyzeBtn">
+          <span class="btn-icon">▶</span> Run Analysis
+        </button>
+      </div>
+
+      <div id="analyzeStatus" class="block-status hidden"></div>
+
+      <div id="analyzeEmpty" class="empty-state">
+        <div class="empty-icon">📊</div>
+        <p class="empty-title">Ready to analyze</p>
+        <p class="empty-desc">Click "Run Analysis" above to scan your uploaded data.</p>
+      </div>
+
+      <div id="analyzeResults" class="hidden">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="section-divider"><span>Charts</span></div>
+        <div class="chart-grid">
+          <div class="chart-card" id="corrChartWrap" style="display:none">
+            <div class="chart-header">
+              <h3>Column Correlations</h3>
+              <p class="chart-desc">How strongly each pair of numeric columns moves together. Values near 1 or -1 mean a
+                strong relationship.</p>
+            </div>
+            <canvas id="corrChart"></canvas>
+          </div>
+          <div class="chart-card" id="anomalyChartWrap" style="display:none">
+            <div class="chart-header">
+              <h3>Anomaly Breakdown</h3>
+              <p class="chart-desc">Rows that contain unusual or unexpected values compared to the rest of your data.
+              </p>
+            </div>
+            <canvas id="anomalyChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ STEP 3: Insights ══ -->
+    <section id="insights" class="section">
+      <div class="section-header">
+        <div>
+          <h1>AI-generated insights</h1>
+          <p class="section-desc">Our AI reads your analysis results and writes a plain-English summary of what it found
+            — trends, risks, and recommendations.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn-primary" id="insightsBtn">
+            <span class="btn-icon">✨</span> Generate Insights
+          </button>
+          <button class="btn-secondary" id="exportBtn" style="display:none">
+            <span class="btn-icon">⬇</span> Download Report
+          </button>
+        </div>
+      </div>
+
+      <div id="insightsStatus" class="block-status hidden"></div>
+
+      <div id="insightsEmpty" class="empty-state">
+        <div class="empty-icon">💡</div>
+        <p class="empty-title">No insights yet</p>
+        <p class="empty-desc">Click "Generate Insights" to let the AI summarize your data in plain English.</p>
+      </div>
+
+      <div id="insightsResult" class="insight-output hidden"></div>
+    </section>
+
+    <!-- ══ STEP 4: Simulate ══ -->
+    <section id="simulate" class="section">
+      <div class="section-header">
+        <div>
+          <h1>What-if simulation</h1>
+          <p class="section-desc">See how your data statistics change if you scale a column up or down. Useful for
+            forecasting scenarios like "what if sales increase by 20%?"</p>
+        </div>
+      </div>
+
+      <div class="sim-form-card">
+        <div class="sim-form-grid">
+          <div class="field-group">
+            <label for="simColumn">Which column do you want to change?</label>
+            <p class="field-hint">Select a numeric column from your dataset</p>
+            <select id="simColumn" class="field-select">
+              <option value="">— select a column —</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="simFactor">By what factor?</label>
+            <p class="field-hint">1.0 = no change · 1.2 = +20% · 0.8 = −20%</p>
+            <div class="factor-input-wrap">
+              <input id="simFactor" type="number" step="0.1" min="0.1" placeholder="e.g. 1.2" />
+              <div class="factor-presets">
+                <button class="preset-btn" data-val="0.5">−50%</button>
+                <button class="preset-btn" data-val="0.8">−20%</button>
+                <button class="preset-btn" data-val="1.2">+20%</button>
+                <button class="preset-btn" data-val="1.5">+50%</button>
+                <button class="preset-btn" data-val="2.0">×2</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="btn-primary" id="simBtn">
+            <span class="btn-icon">🔬</span> Run Simulation
+          </button>
+          <div id="simStatus" class="inline-status"></div>
+        </div>
+      </div>
+
+      <div id="simEmpty" class="empty-state">
+        <div class="empty-icon">🔬</div>
+        <p class="empty-title">No simulation run yet</p>
+        <p class="empty-desc">Fill in the form above and click "Run Simulation" to see projected statistics.</p>
+      </div>
+
+      <div id="simResults" class="hidden"></div>
+    </section>
+
+    <!-- ══ STEP 5: Chat + Filter ══ -->
+    <section id="chat" class="section">
+      <div class="section-header">
+        <div>
+          <h1>Ask questions about your data</h1>
+          <p class="section-desc">Chat with the AI or filter your data using plain English — no formulas needed.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn-primary active-tab" id="tabChat" data-tab="chat">💬 Chat</button>
+          <button class="btn-secondary" id="tabFilter" data-tab="filter">🔍 Filter Data</button>
+        </div>
+      </div>
+
+      <!-- Chat Panel -->
+      <div id="chatPanel">
+        <div class="chat-suggestions" id="chatSuggestions">
+          <p class="suggestions-label">Try asking:</p>
+          <div class="suggestions-row">
+            <button class="suggestion-chip" data-msg="What are the most important trends in my data?">📈 Key
+              trends</button>
+            <button class="suggestion-chip" data-msg="Which columns have the most missing values?">❓ Missing
+              values</button>
+            <button class="suggestion-chip" data-msg="Explain the anomalies you found in simple terms.">⚠️ Explain
+              anomalies</button>
+            <button class="suggestion-chip" data-msg="What actions should I take based on this data?">✅
+              Recommendations</button>
+            <button class="suggestion-chip" data-msg="Summarize the dataset in 3 bullet points.">📝 Quick
+              summary</button>
+          </div>
+        </div>
+
+        <div class="chat-window" id="chatWindow">
+          <div class="chat-msg ai welcome-msg">
+            <span class="ai-avatar">🤖</span>
+            <div class="msg-bubble">
+              Hi! I've read your data and analysis. Ask me anything — I'll answer in plain English. You can use the
+              suggestion buttons above to get started.
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-input-bar">
+          <input id="chatInput" type="text" placeholder="Type your question here…" autocomplete="off" />
+          <button class="btn-send" id="chatSend" title="Send message">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Panel -->
+      <div id="filterPanel" style="display:none">
+        <div class="filter-form-card">
+          <label class="filter-label">Describe what rows you want to see</label>
+          <p class="field-hint">Examples: "sales greater than 5000" · "department is Marketing" · "age between 25 and
+            40"</p>
+          <div class="filter-input-row">
+            <input id="filterInput" type="text" placeholder="e.g. revenue greater than 10000" autocomplete="off" />
+            <button class="btn-primary" id="filterBtn">
+              <span class="btn-icon">🔍</span> Filter
+            </button>
+          </div>
+          <div id="filterStatus" class="inline-status" style="margin-top:10px"></div>
+        </div>
+
+        <div id="filterEmpty" class="empty-state">
+          <div class="empty-icon">🔍</div>
+          <p class="empty-title">No filter applied yet</p>
+          <p class="empty-desc">Describe the rows you want to see above and click Filter.</p>
+        </div>
+
+        <div id="filterResults" class="hidden"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Toast ── -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+
+</html>
